@@ -1,0 +1,1536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RailSavvy - Premier Railway Booking</title>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- Firebase SDK -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+    import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js";
+    import { getDatabase, ref, set, push, get, child } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyA8AiXTaQ-DrXnEewXP9OEssVzSg9ohmc0",
+      authDomain: "railsavvy-booking-portal.firebaseapp.com",
+      projectId: "railsavvy-booking-portal",
+      storageBucket: "railsavvy-booking-portal.firebasestorage.app",
+      messagingSenderId: "816502843929",
+      appId: "1:816502843929:web:c60f3a2ebabc1beb5b9888",
+      databaseURL: "https://railsavvy-booking-portal-default-rtdb.firebaseio.com"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const database = getDatabase(app);
+
+    window.firebaseAuth = auth;
+    window.firebaseDatabase = database;
+    window.firebaseRef = ref;
+    window.firebaseSet = set;
+    window.firebasePush = push;
+    window.firebaseGet = get;
+    window.firebaseChild = child;
+    window.createUserWithEmailAndPassword = createUserWithEmailAndPassword;
+    window.signInWithEmailAndPassword = signInWithEmailAndPassword;
+    window.onAuthStateChanged = onAuthStateChanged;
+    window.signOut = signOut;
+
+    onAuthStateChanged(auth, (user) => {
+      if (user) {
+        window.currentUser = user;
+        console.log("User logged in:", user.email);
+      } else {
+        window.currentUser = null;
+        console.log("No user logged in");
+      }
+    });
+  </script>
+  
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Poppins', sans-serif;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+      color: #2d3748;
+      position: relative;
+      overflow-x: hidden;
+    }
+
+    body::before {
+      content: '';
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: url('https://images.unsplash.com/photo-1549201603-8b1d96c5a9d2?auto=format&fit=crop&w=1500&q=80') no-repeat center center;
+      background-size: cover;
+      opacity: 0.1;
+      z-index: -1;
+    }
+
+    .disabled {
+      pointer-events: none;
+      opacity: 0.85;
+    }
+
+    .loading-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(102, 126, 234, 0.95);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      z-index: 9999;
+    }
+
+    .loading-overlay.active {
+      display: flex;
+    }
+
+    .loader {
+      width: 60px;
+      height: 60px;
+      border: 5px solid rgba(255, 255, 255, 0.3);
+      border-top: 5px solid white;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+      0% { transform: rotate(0deg); }
+      100% { transform: rotate(360deg); }
+    }
+
+    .toast {
+      position: fixed;
+      top: 20px;
+      right: 20px;
+      background: white;
+      padding: 1.2em 1.5em;
+      border-radius: 12px;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+      display: flex;
+      align-items: center;
+      gap: 1em;
+      z-index: 10000;
+      transform: translateX(400px);
+      transition: transform 0.3s ease;
+    }
+
+    .toast.show {
+      transform: translateX(0);
+    }
+
+    .toast.success {
+      border-left: 5px solid #48bb78;
+    }
+
+    .toast.error {
+      border-left: 5px solid #f56565;
+    }
+
+    .toast i {
+      font-size: 1.5em;
+    }
+
+    .toast.success i {
+      color: #48bb78;
+    }
+
+    .toast.error i {
+      color: #f56565;
+    }
+
+    header {
+      background: linear-gradient(135deg, rgba(102, 126, 234, 0.95) 0%, rgba(118, 75, 162, 0.95) 100%);
+      backdrop-filter: blur(10px);
+      color: #fff;
+      text-align: center;
+      padding: 3em 1em;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+      position: relative;
+      overflow: hidden;
+    }
+
+    header::before {
+      content: '';
+      position: absolute;
+      top: -50%;
+      right: -50%;
+      width: 200%;
+      height: 200%;
+      background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%);
+      animation: headerPulse 8s ease-in-out infinite;
+    }
+
+    @keyframes headerPulse {
+      0%, 100% { transform: translate(0, 0) scale(1); }
+      50% { transform: translate(-10%, -10%) scale(1.1); }
+    }
+
+    header h1 {
+      font-size: 3.5em;
+      margin-bottom: 0.3em;
+      font-weight: 700;
+      letter-spacing: 2px;
+      position: relative;
+      text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+    }
+
+    header p {
+      font-size: 1.2em;
+      font-weight: 300;
+      position: relative;
+    }
+
+    nav {
+      background: rgba(26, 32, 44, 0.95);
+      backdrop-filter: blur(10px);
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 0.5em;
+      padding: 1em;
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
+    }
+
+    nav a {
+      color: #e2e8f0;
+      text-decoration: none;
+      font-weight: 500;
+      padding: 0.8em 1.5em;
+      border-radius: 12px;
+      position: relative;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      display: flex;
+      align-items: center;
+      gap: 0.5em;
+      cursor: pointer;
+    }
+
+    nav a i {
+      font-size: 1.1em;
+      transition: transform 0.3s ease;
+    }
+
+    nav a:hover i {
+      transform: scale(1.2) rotate(5deg);
+    }
+
+    nav a:hover {
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      transform: translateY(-2px);
+      box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+    }
+
+    nav a.active-link {
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      box-shadow: 0 4px 20px rgba(102, 126, 234, 0.5);
+    }
+
+    section {
+      display: none;
+      padding: 2.5em;
+      max-width: 1200px;
+      margin: 2em auto;
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(10px);
+      border-radius: 20px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+      animation: fadeInUp 0.5s ease-out;
+      position: relative;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+    }
+
+    section.active {
+      display: block;
+    }
+
+    @keyframes fadeInUp {
+      from { 
+        opacity: 0; 
+        transform: translateY(30px);
+      }
+      to { 
+        opacity: 1; 
+        transform: translateY(0);
+      }
+    }
+
+    .form-group {
+      margin-bottom: 1.5em;
+      position: relative;
+    }
+
+    label {
+      font-weight: 600;
+      display: block;
+      margin-bottom: 0.5em;
+      color: #4a5568;
+      font-size: 0.95em;
+    }
+
+    input, select {
+      width: 100%;
+      padding: 14px 16px;
+      border-radius: 12px;
+      border: 2px solid #e2e8f0;
+      transition: all 0.3s ease;
+      font-size: 1em;
+      background: white;
+    }
+
+    input:focus, select:focus {
+      outline: none;
+      border-color: #667eea;
+      box-shadow: 0 0 0 4px rgba(102, 126, 234, 0.1);
+      transform: translateY(-2px);
+    }
+
+    .btn {
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      color: white;
+      padding: 14px 32px;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      margin-top: 20px;
+      font-weight: 600;
+      font-size: 1em;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      box-shadow: 0 4px 15px rgba(102, 126, 234, 0.4);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .btn:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 8px 25px rgba(102, 126, 234, 0.5);
+    }
+
+    .train-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 25px;
+      margin-top: 2em;
+    }
+
+    .train-card {
+      background: white;
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+      transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+      border: 2px solid transparent;
+      position: relative;
+    }
+
+    .train-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 4px;
+      background: linear-gradient(90deg, #667eea, #764ba2);
+    }
+
+    .train-card:hover {
+      transform: translateY(-10px) scale(1.02);
+      box-shadow: 0 20px 40px rgba(102, 126, 234, 0.3);
+      border-color: #667eea;
+    }
+
+    .train-card-img-wrapper {
+      width: 100%;
+      height: 180px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .tra {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transition: transform 0.4s ease;
+    }
+
+    .train-card:hover .tra {
+      transform: scale(1.1);
+    }
+
+    .train-card-content {
+      padding: 1.5em;
+    }
+
+    .train-card h3 {
+      font-size: 1.3em;
+      margin-bottom: 0.5em;
+      color: #2d3748;
+    }
+
+    .train-card p {
+      color: #718096;
+      font-size: 1.1em;
+      margin-bottom: 1em;
+      display: flex;
+      align-items: center;
+      gap: 0.5em;
+    }
+
+    .train-card label {
+      display: flex;
+      align-items: center;
+      gap: 0.8em;
+      cursor: pointer;
+      padding: 0.8em;
+      border-radius: 8px;
+      background: #f7fafc;
+      transition: all 0.3s ease;
+      margin: 0;
+    }
+
+    .train-card label:hover {
+      background: linear-gradient(135deg, rgba(102, 126, 234, 0.1), rgba(118, 75, 162, 0.1));
+      transform: scale(1.02);
+    }
+
+    .train-card input[type="checkbox"] {
+      width: 20px;
+      height: 20px;
+      cursor: pointer;
+      accent-color: #667eea;
+    }
+
+    .summary {
+      margin-top: 2em;
+      padding: 2em;
+      background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
+      border-left: 5px solid #667eea;
+      border-radius: 16px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+    }
+
+    .summary h4 {
+      color: #667eea;
+      margin-bottom: 1em;
+      font-size: 1.5em;
+    }
+
+    .success-animation {
+      text-align: center;
+      padding: 2em;
+    }
+
+    .success-checkmark {
+      width: 80px;
+      height: 80px;
+      margin: 0 auto 1em;
+      border-radius: 50%;
+      display: block;
+      stroke-width: 2;
+      stroke: #48bb78;
+      stroke-miterlimit: 10;
+      box-shadow: inset 0px 0px 0px #48bb78;
+      animation: fillCheck 0.4s ease-in-out 0.4s forwards, scaleCheck 0.3s ease-in-out 0.9s both;
+    }
+
+    .success-checkmark-circle {
+      stroke-dasharray: 166;
+      stroke-dashoffset: 166;
+      stroke-width: 2;
+      stroke-miterlimit: 10;
+      stroke: #48bb78;
+      fill: none;
+      animation: strokeCircle 0.6s cubic-bezier(0.65, 0, 0.45, 1) forwards;
+    }
+
+    .success-checkmark-check {
+      transform-origin: 50% 50%;
+      stroke-dasharray: 48;
+      stroke-dashoffset: 48;
+      animation: strokeCheck 0.3s cubic-bezier(0.65, 0, 0.45, 1) 0.8s forwards;
+    }
+
+    @keyframes strokeCircle {
+      100% { stroke-dashoffset: 0; }
+    }
+
+    @keyframes strokeCheck {
+      100% { stroke-dashoffset: 0; }
+    }
+
+    @keyframes fillCheck {
+      100% { box-shadow: inset 0px 0px 0px 30px #48bb78; }
+    }
+
+    @keyframes scaleCheck {
+      0%, 100% { transform: none; }
+      50% { transform: scale3d(1.1, 1.1, 1); }
+    }
+
+    .cancel-btn {
+      background: linear-gradient(135deg, #f56565 0%, #c53030 100%);
+      color: white;
+      padding: 14px 32px;
+      margin-top: 15px;
+      margin-right: 10px;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: all 0.3s ease;
+      box-shadow: 0 4px 15px rgba(245, 101, 101, 0.4);
+    }
+
+    .cancel-btn:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 8px 25px rgba(245, 101, 101, 0.5);
+    }
+
+    footer {
+      background: rgba(26, 32, 44, 0.95);
+      backdrop-filter: blur(10px);
+      color: white;
+      text-align: center;
+      padding: 2em;
+      margin-top: 3em;
+    }
+
+    .passenger-form {
+      border: 2px solid #e2e8f0;
+      padding: 1.5em;
+      margin-bottom: 1.5em;
+      border-radius: 16px;
+      background: linear-gradient(135deg, rgba(102, 126, 234, 0.05) 0%, rgba(118, 75, 162, 0.05) 100%);
+      transition: all 0.3s ease;
+      animation: slideIn 0.3s ease-out;
+    }
+
+    @keyframes slideIn {
+      from {
+        opacity: 0;
+        transform: translateX(-20px);
+      }
+      to {
+        opacity: 1;
+        transform: translateX(0);
+      }
+    }
+
+    .passenger-form:hover {
+      border-color: #667eea;
+      box-shadow: 0 5px 20px rgba(102, 126, 234, 0.1);
+    }
+
+    .passenger-form h3 {
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      color: white;
+      padding: 0.8em;
+      border-radius: 10px;
+      margin-bottom: 1em;
+      display: flex;
+      align-items: center;
+      gap: 0.5em;
+    }
+
+    #bookingTrainWrapper {
+      display: none;
+      gap: 30px;
+      max-width: 1400px;
+      margin: 2em auto;
+    }
+
+    #book, #trains {
+      flex: 1;
+    }
+
+    #home {
+      background: linear-gradient(135deg, rgba(102, 126, 234, 0.95) 0%, rgba(118, 75, 162, 0.95) 100%);
+      border-radius: 20px;
+      padding: 4em 2em;
+      min-height: 500px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 30px 60px rgba(0, 0, 0, 0.4);
+    }
+
+    #home::before {
+      content: '';
+      position: absolute;
+      width: 500px;
+      height: 500px;
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.15) 0%, transparent 70%);
+      border-radius: 50%;
+      top: -250px;
+      right: -250px;
+      animation: float 6s ease-in-out infinite;
+    }
+
+    #home::after {
+      content: '';
+      position: absolute;
+      width: 400px;
+      height: 400px;
+      background: radial-gradient(circle, rgba(255, 255, 255, 0.1) 0%, transparent 70%);
+      border-radius: 50%;
+      bottom: -200px;
+      left: -200px;
+      animation: float 8s ease-in-out infinite reverse;
+    }
+
+    @keyframes float {
+      0%, 100% { transform: translate(0, 0) scale(1); }
+      50% { transform: translate(30px, -30px) scale(1.1); }
+    }
+
+    #home .home-content {
+      position: relative;
+      z-index: 2;
+    }
+
+    #home h2 {
+      font-size: 4em;
+      margin-bottom: 0.5em;
+      color: white;
+      font-weight: 700;
+      text-shadow: 2px 2px 20px rgba(0, 0, 0, 0.3);
+      animation: slideInDown 0.8s ease-out;
+    }
+
+    @keyframes slideInDown {
+      from {
+        opacity: 0;
+        transform: translateY(-50px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    #home p {
+      font-size: 1.3em;
+      color: rgba(255, 255, 255, 0.95);
+      max-width: 700px;
+      line-height: 1.8;
+      margin-bottom: 2em;
+      text-shadow: 1px 1px 10px rgba(0, 0, 0, 0.2);
+      animation: slideInUp 0.8s ease-out 0.2s both;
+    }
+
+    @keyframes slideInUp {
+      from {
+        opacity: 0;
+        transform: translateY(50px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    #home .cta-button {
+      background: white;
+      color: #667eea;
+      padding: 18px 40px;
+      border: none;
+      border-radius: 50px;
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 1.2em;
+      transition: all 0.3s ease;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+      animation: pulse 2s ease-in-out infinite;
+      margin-top: 2em;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+
+    #home .cta-button:hover {
+      transform: translateY(-5px) scale(1.05);
+      box-shadow: 0 15px 40px rgba(0, 0, 0, 0.4);
+      animation: none;
+    }
+
+    #home .cta-button i {
+      margin-left: 10px;
+      transition: transform 0.3s ease;
+    }
+
+    #home .cta-button:hover i {
+      transform: translateX(5px);
+    }
+
+    .login-container {
+      max-width: 500px;
+      margin: 0 auto;
+      padding: 2em;
+      background: rgba(255, 255, 255, 0.5);
+      border-radius: 16px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+    }
+
+    section:not(#home) h2 {
+      font-size: 2.5em;
+      margin-bottom: 0.8em;
+      background: linear-gradient(135deg, #667eea, #764ba2);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      font-weight: 700;
+    }
+
+    .nav-buttons {
+      display: flex;
+      gap: 15px;
+      margin-top: 2em;
+      justify-content: flex-end;
+    }
+
+    .suggestions-list {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      background: white;
+      border: 2px solid #667eea;
+      border-top: none;
+      border-radius: 0 0 12px 12px;
+      max-height: 200px;
+      overflow-y: auto;
+      z-index: 1000;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+      display: none;
+    }
+
+    .suggestions-list.active {
+      display: block;
+    }
+
+    .suggestion-item {
+      padding: 12px 16px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    .suggestion-item:last-child {
+      border-bottom: none;
+    }
+
+    .suggestion-item:hover {
+      background: linear-gradient(135deg, rgba(102, 126, 234, 0.1), rgba(118, 75, 162, 0.1));
+      color: #667eea;
+      font-weight: 500;
+    }
+
+    @media (max-width: 768px) {
+      header h1 {
+        font-size: 2em;
+      }
+
+      section {
+        padding: 1.5em;
+        margin: 1em;
+      }
+
+      .train-grid {
+        grid-template-columns: 1fr;
+      }
+
+      #bookingTrainWrapper {
+        flex-direction: column;
+      }
+
+      nav {
+        gap: 0.3em;
+      }
+
+      nav a {
+        padding: 0.6em 1em;
+        font-size: 0.9em;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="loading-overlay" id="loadingOverlay">
+    <div class="loader"></div>
+  </div>
+
+  <header class="disabled">
+    <h1><i class="fas fa-train"></i> RailSavvy Booking Portal</h1>
+    <p>Empowering Your Journey with Smart Reservations</p>
+  </header>
+
+  <nav class="disabled">
+    <a onclick="showSection('home')"><i class="fas fa-home"></i> Home</a>
+    <a onclick="showSection('login')"><i class="fas fa-sign-in-alt"></i> Login</a>
+    <a onclick="showSection('journey')"><i class="fas fa-route"></i> Journey Info</a>
+    <a onclick="showSection('trains')"><i class="fas fa-subway"></i> Train Options</a>
+    <a onclick="showSection('book')"><i class="fas fa-ticket-alt"></i> Book Now</a>
+    <a onclick="showSection('confirmation')"><i class="fas fa-check-circle"></i> Confirmation</a>
+    <a onclick="showSection('contact')"><i class="fas fa-phone"></i> Contact</a>
+    <a onclick="showSection('help')"><i class="fas fa-question-circle"></i> Help</a>
+    <a onclick="handleLogout()" style="background: rgba(245, 101, 101, 0.2);"><i class="fas fa-sign-out-alt"></i> Logout</a>
+  </nav>
+
+  <section id="home" class="active" style="display: block;">
+    <div class="home-content">
+      <h2><i class="fas fa-train"></i> Welcome to RailSavvy</h2>
+      <p>India's intelligent, multi-train reservation platform with live updates, personalized options, and seamless booking experience.</p>
+      <button class="cta-button" onclick="showSection('login')">
+        Login to Continue
+        <i class="fas fa-arrow-right"></i>
+      </button>
+    </div>
+  </section>
+
+  <section id="login">
+    <h2><i class="fas fa-sign-in-alt"></i> Login to Your Account</h2>
+    <div class="login-container">
+      <div class="form-group">
+        <label for="username"><i class="fas fa-user"></i> Username or Email</label>
+        <input type="text" id="username" placeholder="Enter your username or email">
+      </div>
+      <div class="form-group">
+        <label for="password"><i class="fas fa-lock"></i> Password</label>
+        <div style="position: relative;">
+          <input type="password" id="password" placeholder="Enter your password">
+          <i class="fas fa-eye" id="togglePassword" style="position: absolute; right: 15px; top: 50%; transform: translateY(-50%); cursor: pointer; color: #718096;" onclick="togglePasswordVisibility('password', 'togglePassword')"></i>
+        </div>
+      </div>
+      <div class="form-group" style="display: flex; justify-content: space-between; align-items: center;">
+        <label style="display: flex; align-items: center; gap: 0.5em; margin: 0;">
+          <input type="checkbox" style="width: auto;"> Remember me
+        </label>
+        <a href="#" style="color: #667eea; text-decoration: none; font-size: 0.9em;">Forgot Password?</a>
+      </div>
+      <button class="btn" onclick="handleLogin()" style="width: 100%; margin-top: 1em;">
+        <i class="fas fa-sign-in-alt"></i> Login
+      </button>
+      <p style="text-align: center; margin-top: 1.5em; color: #718096;">
+        Don't have an account? <a href="#" onclick="showSection('signup')" style="color: #667eea; text-decoration: none; font-weight: 600;">Sign Up</a>
+      </p>
+    </div>
+    <div class="nav-buttons">
+      <button class="btn" onclick="showSection('home')"><i class="fas fa-arrow-left"></i> Back</button>
+    </div>
+  </section>
+
+  <section id="signup">
+    <h2><i class="fas fa-user-plus"></i> Create New Account</h2>
+    <div class="login-container">
+      <div class="form-group">
+        <label for="signupName"><i class="fas fa-user"></i> Full Name</label>
+        <input type="text" id="signupName" placeholder="Enter your full name">
+      </div>
+      <div class="form-group">
+        <label for="signupEmail"><i class="fas fa-envelope"></i> Email</label>
+        <input type="email" id="signupEmail" placeholder="Enter your email">
+      </div>
+      <div class="form-group">
+        <label for="signupPhone"><i class="fas fa-phone"></i> Phone Number</label>
+        <input type="tel" id="signupPhone" placeholder="Enter your phone number">
+      </div>
+      <div class="form-group">
+        <label for="signupPassword"><i class="fas fa-lock"></i> Password</label>
+        <div style="position: relative;">
+          <input type="password" id="signupPassword" placeholder="Create a password">
+          <i class="fas fa-eye" id="toggleSignupPassword" style="position: absolute; right: 15px; top: 50%; transform: translateY(-50%); cursor: pointer; color: #718096;" onclick="togglePasswordVisibility('signupPassword', 'toggleSignupPassword')"></i>
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="signupConfirmPassword"><i class="fas fa-lock"></i> Confirm Password</label>
+        <div style="position: relative;">
+          <input type="password" id="signupConfirmPassword" placeholder="Confirm your password">
+          <i class="fas fa-eye" id="toggleConfirmPassword" style="position: absolute; right: 15px; top: 50%; transform: translateY(-50%); cursor: pointer; color: #718096;" onclick="togglePasswordVisibility('signupConfirmPassword', 'toggleConfirmPassword')"></i>
+        </div>
+      </div>
+      <button class="btn" onclick="handleSignup()" style="width: 100%; margin-top: 1em;">
+        <i class="fas fa-user-plus"></i> Sign Up
+      </button>
+      <p style="text-align: center; margin-top: 1.5em; color: #718096;">
+        Already have an account? <a href="#" onclick="showSection('login')" style="color: #667eea; text-decoration: none; font-weight: 600;">Login</a>
+      </p>
+    </div>
+    <div class="nav-buttons">
+      <button class="btn" onclick="showSection('home')"><i class="fas fa-arrow-left"></i> Back</button>
+    </div>
+  </section>
+
+  <section id="journey">
+    <h2><i class="fas fa-map-marked-alt"></i> Enter Journey Details</h2>
+    <div class="form-group">
+      <label for="globalSource"><i class="fas fa-location-arrow"></i> Source Station</label>
+      <input type="text" id="globalSource" placeholder="Enter source station" autocomplete="off" oninput="showSuggestions('globalSource')">
+      <div id="sourceSuggestions" class="suggestions-list"></div>
+    </div>
+    <div class="form-group">
+      <label for="globalDestination"><i class="fas fa-map-pin"></i> Destination Station</label>
+      <input type="text" id="globalDestination" placeholder="Enter destination station" autocomplete="off" oninput="showSuggestions('globalDestination')">
+      <div id="destinationSuggestions" class="suggestions-list"></div>
+    </div>
+    <div class="form-group">
+      <label for="globalDate"><i class="fas fa-calendar-alt"></i> Date of Journey</label>
+      <input type="date" id="globalDate">
+    </div>
+    <div class="nav-buttons">
+      <button class="btn" onclick="showSection('home')"><i class="fas fa-arrow-left"></i> Back</button>
+      <button class="btn" onclick="startBooking()">Next <i class="fas fa-arrow-right"></i></button>
+    </div>
+  </section>
+
+  <div id="bookingTrainWrapper">
+    <section id="trains" class="active">
+      <h2><i class="fas fa-train"></i> Select Available Trains</h2>
+      <div class="train-grid">
+        <div class="train-card">
+          <div class="train-card-img-wrapper">
+            <img src="https://tourismwings.com/wp-content/uploads/2019/07/tejas-express-front-view-701x526.jpg" class="tra" alt="Tejas Express">
+          </div>
+          <div class="train-card-content">
+            <h3>Tejas Express</h3>
+            <p><i class="fas fa-clock"></i> 06:45 AM | <i class="fas fa-rupee-sign"></i> 1350</p>
+            <label><input type="checkbox" value="Tejas Express,1350"> Select this train</label>
+          </div>
+        </div>
+        <div class="train-card">
+          <div class="train-card-img-wrapper">
+            <img src="https://i.ytimg.com/vi/xkr26YJVeSc/maxresdefault.jpg" class="tra" alt="Rajdhani Express">
+          </div>
+          <div class="train-card-content">
+            <h3>Rajdhani Express</h3>
+            <p><i class="fas fa-clock"></i> 09:00 PM | <i class="fas fa-rupee-sign"></i> 1850</p>
+            <label><input type="checkbox" value="Rajdhani Express,1850"> Select this train</label>
+          </div>
+        </div>
+        <div class="train-card">
+          <div class="train-card-img-wrapper">
+            <img src="https://www.jagranimages.com/images/newimg/28042023/28_04_2023-garib_rath_train_23397993.jpg" class="tra" alt="Garib Rath">
+          </div>
+          <div class="train-card-content">
+            <h3>Garib Rath</h3>
+            <p><i class="fas fa-clock"></i> 10:15 AM | <i class="fas fa-rupee-sign"></i> 850</p>
+            <label><input type="checkbox" value="Garib Rath,850"> Select this train</label>
+          </div>
+        </div>
+        <div class="train-card">
+          <div class="train-card-img-wrapper">
+            <img src="https://static.india.com/wp-content/uploads/2023/02/vande-bharat.jpg" class="tra" alt="Vande Bharat Express">
+          </div>
+          <div class="train-card-content">
+            <h3>Vande Bharat Express</h3>
+            <p><i class="fas fa-clock"></i> 01:30 PM | <i class="fas fa-rupee-sign"></i> 1200</p>
+            <label><input type="checkbox" value="Vande Bharat Express,1200"> Select this train</label>
+          </div>
+        </div>
+        <div class="train-card">
+          <div class="train-card-img-wrapper">
+            <img src="https://english.cdn.zeenews.com/sites/default/files/2022/08/11/1076228-untitled-design-2022-08-11t141506.233.jpg" class="tra" alt="Shatabdi Express">
+          </div>
+          <div class="train-card-content">
+            <h3>Shatabdi Express</h3>
+            <p><i class="fas fa-clock"></i> 10:15 AM | <i class="fas fa-rupee-sign"></i> 1050</p>
+            <label><input type="checkbox" value="Shatabdi Express,1050"> Select this train</label>
+          </div>
+        </div>
+        <div class="train-card">
+          <div class="train-card-img-wrapper">
+            <img src="https://www.indiamike.com/files/images/50/08/09/2432-hnizamuddin--trivandrum-rajdhani-express--madgaon-stationgoa.jpg" class="tra" alt="H.Nizamuddin Superfast Express">
+          </div>
+          <div class="train-card-content">
+            <h3>H.Nizamuddin Superfast</h3>
+            <p><i class="fas fa-clock"></i> 08:10 PM | <i class="fas fa-rupee-sign"></i> 1190</p>
+            <label><input type="checkbox" value="H.Nizamuddin Superfast,1190"> Select this train</label>
+          </div>
+        </div>
+      </div>
+      <div class="nav-buttons">
+        <button class="btn" onclick="showSection('journey')"><i class="fas fa-arrow-left"></i> Back</button>
+        <button class="btn" onclick="continueToBooking()">Next <i class="fas fa-arrow-right"></i></button>
+      </div>
+    </section>
+
+    <section id="book">
+      <h2><i class="fas fa-users"></i> Reserve Your Seats</h2>
+      <div id="passengerContainer"></div>
+      <button class="btn" onclick="addPassenger()"><i class="fas fa-plus-circle"></i> Add Passenger</button>
+      <div class="nav-buttons">
+        <button class="btn" onclick="showSection('trains')"><i class="fas fa-arrow-left"></i> Back</button>
+        <button class="btn" onclick="calculateFare()"><i class="fas fa-check"></i> Book Ticket</button>
+      </div>
+    </section>
+  </div>
+
+  <section id="confirmation">
+    <h2><i class="fas fa-check-circle"></i> Booking Confirmation</h2>
+    <div class="success-animation" id="successAnimation" style="display: none;">
+      <svg class="success-checkmark" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 52 52">
+        <circle class="success-checkmark-circle" cx="26" cy="26" r="25" fill="none"/>
+        <path class="success-checkmark-check" fill="none" d="M14.1 27.2l7.1 7.2 16.7-16.8"/>
+      </svg>
+      <h3 style="color: #48bb78; font-size: 2em; margin-bottom: 0.5em;">Booking Successful!</h3>
+      <p style="color: #718096; font-size: 1.1em;">Your tickets have been confirmed</p>
+    </div>
+    <div class="summary" id="fareSummary"></div>
+    <div class="nav-buttons" style="justify-content: flex-start;">
+      <button class="cancel-btn" onclick="cancelBooking()"><i class="fas fa-times-circle"></i> Cancel Booking</button>
+      <button class="btn" onclick="saveTicket()"><i class="fas fa-download"></i> Download Ticket</button>
+    </div>
+    <div class="nav-buttons">
+      <button class="btn" onclick="showSection('book')"><i class="fas fa-arrow-left"></i> Back</button>
+      <button class="btn" onclick="showSection('contact')">Next <i class="fas fa-arrow-right"></i></button>
+    </div>
+  </section>
+
+  <section id="contact">
+    <h2><i class="fas fa-envelope"></i> Contact Us</h2>
+    <p><i class="fas fa-envelope"></i> Email: railsavvy@gmail.com</p>
+    <p><i class="fas fa-phone"></i> Help-line no: 139</p>
+    <div class="nav-buttons">
+      <button class="btn" onclick="showSection('confirmation')"><i class="fas fa-arrow-left"></i> Back</button>
+      <button class="btn" onclick="showSection('help')">Next <i class="fas fa-arrow-right"></i></button>
+    </div>
+  </section>
+
+  <section id="help">
+    <h2><i class="fas fa-life-ring"></i> Support</h2>
+    <p>Need assistance? <br>Reach us at <strong><a href="mailto:railsavvy@gmail.com" style="color: #667eea;">railsavvy@gmail.com</a></strong> or call <strong>139</strong>.</p>
+    <div class="nav-buttons">
+      <button class="btn" onclick="showSection('contact')"><i class="fas fa-arrow-left"></i> Back</button>
+    </div>
+  </section>
+
+  <footer>
+    <p>&copy; 2025 RailSavvy. Built for seamless journeys. <i class="fas fa-heart" style="color: #f56565;"></i></p>
+  </footer>
+
+<script>
+  let passengerCount = 0;
+
+  const indianStations = [
+    "Mumbai Central", "New Delhi", "Howrah", "Chennai Central", "Bangalore City",
+    "Hyderabad Deccan", "Ahmedabad", "Pune", "Kolkata", "Jaipur",
+    "Lucknow", "Kanpur Central", "Nagpur", "Indore", "Bhopal",
+    "Patna", "Vadodara", "Agra Cantt", "Varanasi", "Surat",
+    "Nashik Road", "Rajkot", "Kochi", "Trivandrum Central", "Coimbatore",
+    "Madurai", "Vijayawada", "Visakhapatnam", "Guwahati", "Bhubaneswar",
+    "Ranchi", "Jodhpur", "Udaipur", "Amritsar", "Chandigarh",
+    "Dehradun", "Haridwar", "Rishikesh", "Shimla", "Manali",
+    "Jammu Tawi", "Goa", "Panaji", "Mysore", "Mangalore",
+    "Tirupati", "Shirdi", "Aurangabad", "Solapur", "Belgaum"
+  ];
+
+  function showSuggestions(inputId) {
+    const input = document.getElementById(inputId);
+    const value = input.value.trim().toLowerCase();
+    const suggestionsId = inputId === 'globalSource' ? 'sourceSuggestions' : 'destinationSuggestions';
+    const suggestionsList = document.getElementById(suggestionsId);
+
+    if (value.length === 0) {
+      suggestionsList.classList.remove('active');
+      suggestionsList.innerHTML = '';
+      return;
+    }
+
+    const matches = indianStations.filter(station => 
+      station.toLowerCase().includes(value)
+    );
+
+    if (matches.length === 0) {
+      suggestionsList.classList.remove('active');
+      suggestionsList.innerHTML = '';
+      return;
+    }
+
+    suggestionsList.innerHTML = matches.slice(0, 8).map(station => 
+      `<div class="suggestion-item" onclick="selectStation('${inputId}', '${station}')">${station}</div>`
+    ).join('');
+    
+    suggestionsList.classList.add('active');
+  }
+
+  function selectStation(inputId, station) {
+    document.getElementById(inputId).value = station;
+    const suggestionsId = inputId === 'globalSource' ? 'sourceSuggestions' : 'destinationSuggestions';
+    document.getElementById(suggestionsId).classList.remove('active');
+    document.getElementById(suggestionsId).innerHTML = '';
+  }
+
+  document.addEventListener('click', function(e) {
+    if (!e.target.closest('.form-group')) {
+      document.querySelectorAll('.suggestions-list').forEach(list => {
+        list.classList.remove('active');
+        list.innerHTML = '';
+      });
+    }
+  });
+
+  function togglePasswordVisibility(inputId, iconId) {
+    const input = document.getElementById(inputId);
+    const icon = document.getElementById(iconId);
+    
+    if (input.type === 'password') {
+      input.type = 'text';
+      icon.classList.remove('fa-eye');
+      icon.classList.add('fa-eye-slash');
+    } else {
+      input.type = 'password';
+      icon.classList.remove('fa-eye-slash');
+      icon.classList.add('fa-eye');
+    }
+  }
+
+  function showToast(message, type = 'success') {
+    const existingToast = document.querySelector('.toast');
+    if (existingToast) {
+      existingToast.remove();
+    }
+
+    const toast = document.createElement('div');
+    toast.className = `toast ${type}`;
+    toast.innerHTML = `
+      <i class="fas fa-${type === 'success' ? 'check-circle' : 'exclamation-circle'}"></i>
+      <span>${message}</span>
+    `;
+    document.body.appendChild(toast);
+
+    setTimeout(() => toast.classList.add('show'), 100);
+    setTimeout(() => {
+      toast.classList.remove('show');
+      setTimeout(() => toast.remove(), 300);
+    }, 3000);
+  }
+
+  function showLoading() {
+    document.getElementById('loadingOverlay').classList.add('active');
+  }
+
+  function hideLoading() {
+    document.getElementById('loadingOverlay').classList.remove('active');
+  }
+
+  function handleLogin() {
+    const email = document.getElementById("username").value;
+    const password = document.getElementById("password").value;
+
+    if (!email || !password) {
+      showToast("Please fill in all fields.", "error");
+      return;
+    }
+
+    showLoading();
+
+    signInWithEmailAndPassword(window.firebaseAuth, email, password)
+      .then((userCredential) => {
+        const user = userCredential.user;
+        window.currentUser = user;
+        hideLoading();
+        showToast("Login successful! Welcome to RailSavvy.");
+        setTimeout(() => showSection('journey'), 500);
+      })
+      .catch((error) => {
+        hideLoading();
+        showToast("Login failed: " + error.message, "error");
+      });
+  }
+
+  function handleSignup() {
+    const name = document.getElementById("signupName").value;
+    const email = document.getElementById("signupEmail").value;
+    const phone = document.getElementById("signupPhone").value;
+    const password = document.getElementById("signupPassword").value;
+    const confirmPassword = document.getElementById("signupConfirmPassword").value;
+
+    if (!name || !email || !phone || !password || !confirmPassword) {
+      showToast("Please fill in all fields.", "error");
+      return;
+    }
+
+    if (password !== confirmPassword) {
+      showToast("Passwords do not match.", "error");
+      return;
+    }
+
+    if (password.length < 6) {
+      showToast("Password must be at least 6 characters long.", "error");
+      return;
+    }
+
+    showLoading();
+
+    createUserWithEmailAndPassword(window.firebaseAuth, email, password)
+      .then((userCredential) => {
+        const user = userCredential.user;
+        
+        const userRef = window.firebaseRef(window.firebaseDatabase, 'users/' + user.uid);
+        window.firebaseSet(userRef, {
+          name: name,
+          email: email,
+          phone: phone,
+          createdAt: new Date().toISOString()
+        });
+
+        hideLoading();
+        showToast("Account created successfully! Please login.");
+        setTimeout(() => showSection('login'), 1000);
+      })
+      .catch((error) => {
+        hideLoading();
+        showToast("Signup failed: " + error.message, "error");
+      });
+  }
+
+  function handleLogout() {
+    if (!window.currentUser) {
+      showToast("You are not logged in.", "error");
+      showSection('home');
+      return;
+    }
+
+    signOut(window.firebaseAuth).then(() => {
+      window.currentUser = null;
+      
+      // Hide logout button, show login button
+      document.getElementById('logoutNavBtn').style.display = 'none';
+      document.getElementById('loginNavBtn').style.display = 'flex';
+      
+      // Clear all form fields
+      document.getElementById("username").value = "";
+      document.getElementById("password").value = "";
+      document.getElementById("globalSource").value = "";
+      document.getElementById("globalDestination").value = "";
+      document.getElementById("globalDate").value = "";
+      document.getElementById("passengerContainer").innerHTML = "";
+      document.getElementById("fareSummary").innerHTML = "";
+      
+      // Reset passenger count
+      passengerCount = 0;
+      
+      // Uncheck all train selections
+      document.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.checked = false);
+      
+      // Hide booking wrapper
+      const wrapper = document.getElementById("bookingTrainWrapper");
+      if (wrapper) wrapper.style.display = "none";
+      
+      showToast("Logged out successfully!");
+      setTimeout(() => showSection('home'), 500);
+    }).catch((error) => {
+      showToast("Logout failed: " + error.message, "error");
+    });
+  }
+
+  function showSection(id) {
+    const protectedSections = ['journey', 'trains', 'book', 'confirmation'];
+    if (protectedSections.includes(id) && !window.currentUser) {
+      showToast("Please login first to access this feature.", "error");
+      id = 'login';
+    }
+
+    document.querySelectorAll('section').forEach(sec => {
+      sec.classList.remove('active');
+      sec.style.display = 'none';
+    });
+
+    const wrapper = document.getElementById("bookingTrainWrapper");
+    
+    if (wrapper) wrapper.style.display = "none";
+
+    if (id === 'trains' || id === 'book') {
+      const source = document.getElementById("globalSource").value;
+      const destination = document.getElementById("globalDestination").value;
+      const date = document.getElementById("globalDate").value;
+
+      if (!source || !destination || !date) {
+        showToast("Please fill in journey details first.", "error");
+        id = 'journey';
+      } else {
+        if (wrapper) wrapper.style.display = "flex";
+        const section = document.getElementById(id);
+        section.classList.add("active");
+        section.style.display = "block";
+      }
+    }
+    
+    if (id !== 'trains' && id !== 'book') {
+      const section = document.getElementById(id);
+      section.classList.add("active");
+      section.style.display = "block";
+    }
+
+    document.querySelectorAll('nav a').forEach(link => link.classList.remove('active-link'));
+
+    const sectionToNav = {
+      home: 0,
+      login: 1,
+      journey: 2,
+      trains: 3,
+      book: 4,
+      confirmation: 5,
+      contact: 6,
+      help: 7
+    };
+
+    const navLinks = document.querySelectorAll('nav a');
+    if (sectionToNav[id] !== undefined) {
+      navLinks[sectionToNav[id]].classList.add('active-link');
+    }
+  }
+
+  function startBooking() {
+    const source = document.getElementById("globalSource").value;
+    const destination = document.getElementById("globalDestination").value;
+    const date = document.getElementById("globalDate").value;
+
+    if (!source || !destination || !date) {
+      showToast("Please fill in all journey details.", "error");
+      return;
+    }
+
+    showToast("Searching for available trains...");
+    setTimeout(() => showSection('trains'), 500);
+  }
+
+  function continueToBooking() {
+    const selectedTrains = document.querySelectorAll('input[type="checkbox"]:checked');
+    if (selectedTrains.length === 0) {
+      showToast("Please select at least one train.", "error");
+      return;
+    }
+    showSection('book');
+  }
+
+  function addPassenger() {
+    passengerCount++;
+    const container = document.getElementById("passengerContainer");
+    const passengerForm = document.createElement("div");
+    passengerForm.classList.add("passenger-form");
+    passengerForm.innerHTML = `
+      <h3><i class="fas fa-user"></i> Passenger ${passengerCount}</h3>
+      <div class="form-group">
+        <label for="name${passengerCount}"><i class="fas fa-id-card"></i> Passenger Name</label>
+        <input type="text" id="name${passengerCount}" placeholder="Enter full name">
+      </div>
+      <div class="form-group">
+        <label for="coach${passengerCount}"><i class="fas fa-couch"></i> Coach Preference</label>
+        <select id="coach${passengerCount}">
+          <option value="Executive AC,1000">Executive AC (+₹1000)</option>
+          <option value="AC 2 Tier,750">AC Chair Car (+₹700)</option>
+          <option value="AC 3 Tier,500">AC 3 Tier (+₹500)</option>
+          <option value="Sleeper,200">Sleeper (+₹200)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="meal${passengerCount}"><i class="fas fa-utensils"></i> Meal Option</label>
+        <select id="meal${passengerCount}">
+          <option value="Vegetarian,150">Vegetarian (+₹150)</option>
+          <option value="Non-Vegetarian,200">Non-Vegetarian (+₹200)</option>
+          <option value="Snacks Only,100">Snacks Only (+₹100)</option>
+          <option value="No Meal,0">No Meal (Free)</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="seat${passengerCount}"><i class="fas fa-chair"></i> Seat Preference</label>
+        <select id="seat${passengerCount}">
+          <option>Window</option>
+          <option>Aisle</option>
+          <option>Side Lower</option>
+          <option>No Preference</option>
+        </select>
+      </div>
+    `;
+    container.appendChild(passengerForm);
+  }
+
+  function calculateFare() {
+    const selectedTrains = document.querySelectorAll('input[type="checkbox"]:checked');
+    if (selectedTrains.length === 0) {
+      showToast("Please select at least one train.", "error");
+      return;
+    }
+
+    if (!window.currentUser) {
+      showToast("Please login first to book tickets.", "error");
+      showSection('login');
+      return;
+    }
+
+    if (passengerCount === 0) {
+      showToast("Please add at least one passenger.", "error");
+      return;
+    }
+
+    for (let i = 1; i <= passengerCount; i++) {
+      const nameField = document.getElementById(`name${i}`);
+      if (!nameField) {
+        showToast(`Error: Passenger ${i} form not found. Please refresh and try again.`, "error");
+        return;
+      }
+      const name = nameField.value.trim();
+      if (!name) {
+        showToast(`Please enter name for Passenger ${i}`, "error");
+        return;
+      }
+    }
+
+    showLoading();
+
+    let summary = `<h4><i class="fas fa-train"></i> Train Selection</h4><ul>`;
+    let baseTrainFare = 0;
+    let trainNames = [];
+    
+    selectedTrains.forEach(cb => {
+      const [train, fare] = cb.value.split(',');
+      summary += `<li>${train} - ₹${fare}</li>`;
+      baseTrainFare += parseInt(fare);
+      trainNames.push(train);
+    });
+    summary += "</ul>";
+
+    let totalFare = 0;
+    let passengers = [];
+
+    for (let i = 1; i <= passengerCount; i++) {
+      const name = document.getElementById(`name${i}`).value.trim();
+      const coach = document.getElementById(`coach${i}`).value.split(',');
+      const meal = document.getElementById(`meal${i}`).value.split(',');
+      const seat = document.getElementById(`seat${i}`).value;
+
+      const passengerFare = baseTrainFare + parseInt(coach[1]) + parseInt(meal[1]);
+      totalFare += passengerFare;
+      const berthNo = Math.floor(Math.random() * 70) + 1;
+
+      passengers.push({
+        name: name,
+        coach: coach[0],
+        coachPrice: coach[1],
+        meal: meal[0],
+        mealPrice: meal[1],
+        seatPreference: seat,
+        berthNumber: berthNo,
+        fare: passengerFare
+      });
+
+      summary += `
+        <div style="margin-top: 1em; padding: 1em; background: white; border-radius: 10px;">
+          <h4><i class="fas fa-user-circle"></i> ${name}</h4>
+          <p><strong><i class="fas fa-couch"></i> Coach:</strong> ${coach[0]} (+₹${coach[1]})</p>
+          <p><strong><i class="fas fa-utensils"></i> Meal:</strong> ${meal[0]} (+₹${meal[1]})</p>
+          <p><strong><i class="fas fa-chair"></i> Seat Preference:</strong> ${seat}</p>
+          <p><strong><i class="fas fa-bed"></i> Berth Number:</strong> ${berthNo}</p>
+          <p><strong><i class="fas fa-rupee-sign"></i> Subtotal:</strong> ₹${passengerFare}</p>
+        </div>`;
+    }
+
+    summary += `<h3 style="margin-top: 1.5em; color: #667eea;"><i class="fas fa-calculator"></i> Total Fare for ${passengerCount} passenger(s): ₹${totalFare}</h3>`;
+    document.getElementById("fareSummary").innerHTML = summary;
+
+    const source = document.getElementById("globalSource").value;
+    const destination = document.getElementById("globalDestination").value;
+    const date = document.getElementById("globalDate").value;
+
+    showLoading();
+    
+    try {
+      const bookingRef = window.firebasePush(window.firebaseRef(window.firebaseDatabase, 'bookings'));
+      const bookingData = {
+        userId: window.currentUser.uid,
+        userEmail: window.currentUser.email,
+        source: source,
+        destination: destination,
+        date: date,
+        trains: trainNames,
+        passengers: passengers,
+        totalFare: totalFare,
+        bookingDate: new Date().toISOString(),
+        status: 'confirmed'
+      };
+
+      window.firebaseSet(bookingRef, bookingData)
+        .then(() => {
+          console.log("✅ Booking saved to Firebase successfully!");
+          hideLoading();
+          showToast("🎉 Booking confirmed! Your ticket has been saved.");
+          navigateToConfirmation();
+        })
+        .catch((error) => {
+          console.error("❌ Firebase save error:", error);
+          hideLoading();
+          showToast("Booking created but couldn't sync to database: " + error.message, "error");
+          navigateToConfirmation();
+        });
+    } catch (error) {
+      console.error("❌ Error creating booking:", error);
+      hideLoading();
+      showToast("Local booking created: " + error.message, "error");
+      navigateToConfirmation();
+    }
+  }
+
+  function navigateToConfirmation() {
+    showSection('confirmation');
+    document.getElementById("successAnimation").style.display = "block";
+    document.getElementById("passengerContainer").innerHTML = "";
+    passengerCount = 0;
+    document.querySelectorAll('input[type="checkbox"]').forEach(cb => cb.checked = false);
+    addPassenger();
+  }
+
+  function cancelBooking() {
+    document.getElementById("fareSummary").innerHTML = "<p style='color: #f56565; font-size: 1.2em;'><i class='fas fa-times-circle'></i> Your booking has been cancelled.</p>";
+    document.getElementById("successAnimation").style.display = "none";
+    document.getElementById("passengerContainer").innerHTML = "";
+    passengerCount = 0;
+    showToast("Booking cancelled successfully.", "error");
+  }
+
+  function saveTicket() {
+    const content = document.getElementById("fareSummary").innerText;
+    const blob = new Blob([content], { type: "text/plain" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.download = "RailSavvy_Ticket.txt";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    showToast("Ticket downloaded successfully!");
+  }
+
+  window.onload = () => {
+    addPassenger();
+  };
+</script>
+</body>
+</html>
